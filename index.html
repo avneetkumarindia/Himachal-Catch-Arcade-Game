@@ -1,0 +1,1721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self';">
+    <meta name="theme-color" content="#0b132b">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>Himachal Catch</title>
+    <style>
+        /* Reset & Zero External Dependency Responsive Base */
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+            margin: 0;
+            padding: 0;
+        }
+
+        :root {
+            --accent: #00f0ff;
+            --accent2: #ffd166;
+            --glow: rgba(0, 240, 255, 0.55);
+            --panel-bg: rgba(10, 16, 36, 0.80);
+            --panel-border: rgba(255, 255, 255, 0.16);
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            background: #080d1e;
+            color: #ffffff;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        #gameCanvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            z-index: 1;
+        }
+
+        /* UI Layers */
+        .ui-layer {
+            position: fixed;
+            z-index: 10;
+            pointer-events: none;
+        }
+        .pointer-auto { pointer-events: auto; }
+        .hidden { display: none !important; }
+
+        /* Glass Panels & Buttons */
+        .glass {
+            background: var(--panel-bg);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid var(--panel-border);
+            box-shadow: 0 18px 48px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.2);
+            border-radius: 22px;
+        }
+
+        .btn {
+            border: none;
+            outline: none;
+            cursor: pointer;
+            font-family: inherit;
+            font-weight: 800;
+            color: #fff;
+            border-radius: 14px;
+            transition: transform 0.12s cubic-bezier(0.34,1.56,0.64,1), opacity 0.15s, background 0.2s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+        .btn:hover { transform: translateY(-2px) scale(1.02); }
+        .btn:active { transform: translateY(2px) scale(0.97); }
+        .btn:focus-visible, input:focus-visible, .theme-tile:focus-visible {
+            outline: 3px solid var(--accent2);
+            outline-offset: 2px;
+        }
+
+        .btn-pill {
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.16);
+            padding: 7px 11px;
+            font-size: 0.78rem;
+            border-radius: 999px;
+        }
+        .btn-pill.active {
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            color: #081022;
+            border-color: transparent;
+        }
+
+        .icon-btn {
+            width: 38px;
+            height: 38px;
+            border-radius: 999px;
+            background: rgba(12, 18, 38, 0.72);
+            border: 1px solid rgba(255,255,255,0.18);
+            font-size: 1rem;
+        }
+
+        /* HUD */
+        #hud {
+            top: 0;
+            left: 0;
+            right: 0;
+            padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) clamp(8px, 2vw, 16px) max(8px, env(safe-area-inset-left));
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .hud-row {
+            width: 100%;
+            max-width: 1080px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 8px;
+        }
+        .hud-score {
+            font-size: clamp(1.7rem, 5vw, 2.7rem);
+            font-weight: 900;
+            line-height: 1;
+            text-shadow: 0 0 14px var(--glow);
+        }
+        .hud-sub {
+            font-size: 0.72rem;
+            font-weight: 800;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--accent2);
+        }
+        .bar-track {
+            width: clamp(78px, 22vw, 130px);
+            height: 7px;
+            background: rgba(255,255,255,0.16);
+            border-radius: 999px;
+            overflow: hidden;
+        }
+        .bar-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--accent), var(--accent2));
+            border-radius: 999px;
+            transition: width 0.12s linear;
+        }
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-size: 0.72rem;
+            font-weight: 800;
+            background: rgba(0,0,0,0.45);
+            border: 1px solid rgba(255,255,255,0.18);
+        }
+
+        /* Active power-ups & missions strip */
+        #statusStrip {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 6px;
+            max-width: 820px;
+            margin: 0 auto;
+        }
+
+        /* Mobile On-Screen Controls */
+        #touchControls {
+            bottom: max(14px, env(safe-area-inset-bottom));
+            left: max(14px, env(safe-area-inset-left));
+            right: max(14px, env(safe-area-inset-right));
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none;
+        }
+        .touch-pad {
+            pointer-events: auto;
+            width: 64px;
+            height: 64px;
+            border-radius: 999px;
+            background: rgba(255,255,255,0.12);
+            border: 2px solid rgba(255,255,255,0.28);
+            color: #fff;
+            font-size: 1.5rem;
+            font-weight: 900;
+            backdrop-filter: blur(8px);
+        }
+        .touch-pad:active {
+            background: rgba(255,255,255,0.3);
+            transform: scale(0.92);
+        }
+
+        /* Fullscreen Overlays & Modals */
+        .overlay {
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 12px;
+            background: rgba(5, 8, 20, 0.56);
+            pointer-events: auto;
+            overflow-y: auto;
+        }
+        .card {
+            width: 100%;
+            max-width: 480px;
+            max-height: 92vh;
+            overflow-y: auto;
+            padding: clamp(16px, 4vw, 26px);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            text-align: center;
+        }
+        .card::-webkit-scrollbar { width: 5px; }
+        .card::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.22); border-radius: 99px; }
+
+        .title-main {
+            font-size: clamp(2rem, 7vw, 3rem);
+            font-weight: 900;
+            letter-spacing: -0.02em;
+            line-height: 1.05;
+            text-shadow: 0 0 22px var(--glow);
+        }
+
+        .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+        .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+        .stat-box {
+            background: rgba(255,255,255,0.06);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 14px;
+            padding: 8px;
+        }
+        .stat-label { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.72; font-weight: 700; }
+        .stat-val { font-size: 1.25rem; font-weight: 900; color: var(--accent2); }
+
+        /* Theme Gallery Grid */
+        .theme-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+            gap: 8px;
+            max-height: 52vh;
+            overflow-y: auto;
+            padding: 4px;
+            text-align: left;
+        }
+        .theme-tile {
+            border-radius: 12px;
+            padding: 10px 8px;
+            cursor: pointer;
+            border: 2px solid rgba(255,255,255,0.15);
+            font-size: 0.72rem;
+            font-weight: 800;
+            color: #fff;
+            text-shadow: 0 1px 4px rgba(0,0,0,0.85);
+            transition: transform 0.12s;
+        }
+        .theme-tile:hover { transform: scale(1.04); }
+        .theme-tile.selected { border-color: #ffffff; box-shadow: 0 0 14px rgba(255,255,255,0.65); }
+
+        /* Toast Notification */
+        #toastContainer {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 50;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            align-items: center;
+            pointer-events: none;
+        }
+        .toast {
+            background: rgba(12, 18, 38, 0.92);
+            border: 1px solid var(--accent2);
+            color: #fff;
+            padding: 8px 16px;
+            border-radius: 999px;
+            font-size: 0.82rem;
+            font-weight: 800;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+            animation: toastPop 0.25s ease;
+        }
+        @keyframes toastPop {
+            from { opacity: 0; transform: translateY(10px) scale(0.95); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        /* Compact mode for tiny screens / smartwatches */
+        @media (max-width: 340px) {
+            .icon-btn { width: 32px; height: 32px; font-size: 0.85rem; }
+            .btn-pill { padding: 5px 8px; font-size: 0.7rem; }
+            .touch-pad { width: 52px; height: 52px; }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="gameCanvas" role="application" aria-label="Himachal Catch game area"></canvas>
+
+    <!-- In-Game HUD -->
+    <header id="hud" class="ui-layer hidden" aria-label="Game status">
+        <div class="hud-row">
+            <div style="display:flex;flex-direction:column;gap:4px;">
+                <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;">
+                    <span id="scoreVal" class="hud-score" aria-live="polite">0</span>
+                    <span id="comboBadge" class="badge hidden" style="background:linear-gradient(135deg,#ffd166,#ff6b6b);color:#111;border:none;">x2</span>
+                    <span id="feverBadge" class="badge hidden" style="background:linear-gradient(135deg,#ffe066,#ff922b);color:#111;border:none;">🔥 FEVER 3X</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;">
+                    <span class="hud-sub">LVL <span id="levelVal">1</span></span>
+                    <div class="bar-track" title="Combo Decay Timer">
+                        <div id="comboBar" class="bar-fill"></div>
+                    </div>
+                    <span id="timerBadge" class="badge hidden">⏱ 60s</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;">
+                    <span id="activeThemeBadge" class="badge" style="font-size:0.65rem;opacity:0.9;">🏔️ Theme</span>
+                    <span id="weatherBadge" class="badge" style="font-size:0.65rem;opacity:0.85;">❄️ Snow</span>
+                </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;">
+                <div id="livesVal" class="badge" style="font-size:0.95rem;gap:3px;"></div>
+                <div style="display:flex;gap:6px;">
+                    <button id="shuffleThemeBtn" class="btn icon-btn pointer-auto" title="Shuffle Theme">🎨</button>
+                    <button id="muteBtn" class="btn icon-btn pointer-auto" title="Mute Audio">🔊</button>
+                    <button id="pauseBtn" class="btn icon-btn pointer-auto" title="Pause Game" aria-label="Pause Game">⏸</button>
+                </div>
+            </div>
+        </div>
+        <div id="statusStrip" aria-live="polite"></div>
+    </header>
+
+    <!-- Optional On-Screen Mobile Controls -->
+    <div id="touchControls" class="ui-layer hidden">
+        <button id="touchLeft" class="btn touch-pad" aria-label="Move Left">◀</button>
+        <button id="touchRight" class="btn touch-pad" aria-label="Move Right">▶</button>
+    </div>
+
+    <!-- Start Screen Overlay -->
+    <main id="startScreen" class="ui-layer overlay" aria-label="Main Menu">
+        <div class="glass card">
+            <div>
+                <div style="display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+                    <span id="streakPill" class="badge">🔥 Streak Day 1</span>
+                    <span id="startThemePill" class="badge">🏔️ Himachal</span>
+                </div>
+                <h1 class="title-main">HIMACHAL CATCH</h1>
+                <p style="font-size:0.82rem;opacity:0.82;margin-top:4px;">120 Himalayan themes with random vibe on every visit</p>
+            </div>
+
+            <!-- Mode Selector -->
+            <div>
+                <div class="stat-label" style="margin-bottom:5px;">Game Mode</div>
+                <div class="grid-3">
+                    <button class="btn btn-pill active" data-mode="classic">Classic</button>
+                    <button class="btn btn-pill" data-mode="zen">Endless Zen</button>
+                    <button class="btn btn-pill" data-mode="time">Time Attack</button>
+                </div>
+            </div>
+
+            <!-- Difficulty Selector -->
+            <div>
+                <div class="stat-label" style="margin-bottom:5px;">Difficulty</div>
+                <div class="grid-3">
+                    <button class="btn btn-pill" data-diff="easy">Easy</button>
+                    <button class="btn btn-pill active" data-diff="normal">Normal</button>
+                    <button class="btn btn-pill" data-diff="pro">Pro</button>
+                </div>
+            </div>
+
+            <!-- Skin Selector -->
+            <div>
+                <div class="stat-label" style="margin-bottom:5px;">Basket Skin</div>
+                <div id="skinSelector" style="display:flex;flex-wrap:wrap;justify-content:center;gap:6px;"></div>
+            </div>
+
+            <button id="playBtn" class="btn btn-primary">PLAY NOW</button>
+
+            <!-- Quick Feature Hub Buttons -->
+            <div class="grid-3">
+                <button id="openThemesBtn" class="btn btn-pill">🎨 120 Themes</button>
+                <button id="openMissionsBtn" class="btn btn-pill">🎯 Missions</button>
+                <button id="openStatsBtn" class="btn btn-pill">🏆 Stats & Top</button>
+            </div>
+            <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;">
+                <button id="openBadgesBtn" class="btn btn-pill">🏅 Badges</button>
+                <button id="toggleTouchBtn" class="btn btn-pill">📱 Touch Arrows: Auto</button>
+                <button id="startShuffleBtn" class="btn btn-pill">🔀 Random Theme</button>
+            </div>
+
+            <p style="font-size:0.72rem;opacity:0.65;">Move with Mouse, Touch Drag, Arrows, or A D keys</p>
+        </div>
+    </main>
+
+    <!-- Pause Overlay -->
+    <div id="pauseScreen" class="ui-layer overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+        <div class="glass card" style="max-width:360px;">
+            <h2 id="pauseTitle" style="font-size:1.8rem;font-weight:900;">PAUSED</h2>
+            <div id="pauseMissions" style="display:flex;flex-direction:column;gap:6px;text-align:left;"></div>
+            <button id="resumeBtn" class="btn btn-primary">RESUME</button>
+            <div class="grid-2">
+                <button id="pauseShuffleBtn" class="btn btn-pill">🎨 Next Theme</button>
+                <button id="restartBtn" class="btn btn-pill">🔄 Restart</button>
+            </div>
+            <button id="homeBtn" class="btn btn-pill">🏠 Main Menu</button>
+        </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div id="gameOverScreen" class="ui-layer overlay hidden" role="dialog" aria-modal="true" aria-labelledby="gameOverTitle">
+        <div class="glass card" style="max-width:400px;">
+            <div>
+                <h2 id="gameOverTitle" style="font-size:2rem;font-weight:900;">SHABAASH!</h2>
+                <span id="newRecordBadge" class="badge hidden" style="margin-top:6px;background:rgba(255,209,102,0.2);border-color:#ffd166;color:#ffd166;">🎉 New High Score</span>
+            </div>
+            <div class="grid-2">
+                <div class="stat-box"><div class="stat-label">Score</div><div id="finalScore" class="stat-val">0</div></div>
+                <div class="stat-box"><div class="stat-label">Best</div><div id="finalBest" class="stat-val">0</div></div>
+                <div class="stat-box"><div class="stat-label">Level</div><div id="finalLevel" class="stat-val">1</div></div>
+                <div class="stat-box"><div class="stat-label">Max Combo</div><div id="finalCombo" class="stat-val">x1</div></div>
+            </div>
+            <button id="replayBtn" class="btn btn-primary">PLAY AGAIN</button>
+            <div class="grid-2">
+                <button id="shareBtn" class="btn btn-pill">📤 Share Score</button>
+                <button id="goHomeBtn" class="btn btn-pill">🏠 Menu</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 120 Themes Browser Modal -->
+    <div id="themesModal" class="ui-layer overlay hidden" role="dialog" aria-modal="true" aria-labelledby="themesTitle">
+        <div class="glass card" style="max-width:680px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+                <h3 id="themesTitle" style="font-size:1.3rem;font-weight:900;">120 Himachali Themes</h3>
+                <button id="closeThemesBtn" class="btn icon-btn" aria-label="Close Themes Modal">✖</button>
+            </div>
+            <input id="themeSearch" type="text" aria-label="Search Himachali themes" placeholder="Search valley, peak, festival..." style="width:100%;padding:9px 14px;border-radius:12px;border:1px solid rgba(255,255,255,0.2);background:rgba(0,0,0,0.35);color:#fff;outline:none;font-size:0.88rem;pointer-events:auto;">
+            <div id="themeGrid" class="theme-grid"></div>
+        </div>
+    </div>
+
+    <!-- Missions Modal -->
+    <div id="missionsModal" class="ui-layer overlay hidden" role="dialog" aria-modal="true" aria-labelledby="missionsTitle">
+        <div class="glass card" style="max-width:420px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+                <h3 id="missionsTitle" style="font-size:1.3rem;font-weight:900;">Active Mini Missions</h3>
+                <button id="closeMissionsBtn" class="btn icon-btn" aria-label="Close Missions Modal">✖</button>
+            </div>
+            <div id="missionsList" style="display:flex;flex-direction:column;gap:8px;text-align:left;"></div>
+            <button id="rerollMissionsBtn" class="btn btn-pill">🔄 Refresh Missions</button>
+        </div>
+    </div>
+
+    <!-- Stats & Leaderboard Modal -->
+    <div id="statsModal" class="ui-layer overlay hidden" role="dialog" aria-modal="true" aria-labelledby="statsTitle">
+        <div class="glass card" style="max-width:440px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+                <h3 id="statsTitle" style="font-size:1.3rem;font-weight:900;">Stats & Top 5</h3>
+                <button id="closeStatsBtn" class="btn icon-btn" aria-label="Close Stats Modal">✖</button>
+            </div>
+            <div id="statsGrid" class="grid-2"></div>
+            <div class="stat-label" style="margin-top:6px;">Local Leaderboard</div>
+            <div id="leaderboardList" style="display:flex;flex-direction:column;gap:6px;text-align:left;"></div>
+        </div>
+    </div>
+
+    <!-- Badges Modal -->
+    <div id="badgesModal" class="ui-layer overlay hidden" role="dialog" aria-modal="true" aria-labelledby="badgesTitle">
+        <div class="glass card" style="max-width:520px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+                <h3 id="badgesTitle" style="font-size:1.3rem;font-weight:900;">Achievement Badges</h3>
+                <button id="closeBadgesBtn" class="btn icon-btn" aria-label="Close Badges Modal">✖</button>
+            </div>
+            <div id="badgesGrid" class="grid-2" style="text-align:left;"></div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toastContainer" role="status" aria-live="polite" aria-atomic="true"></div>
+
+    <script>
+        /* =====================================================================
+           1. CURATED 120 UNIQUE HIMACHALI THEMES ENGINE
+           Every theme has sky gradients, mountain silhouettes, accents, weather.
+           No dashes in any display names.
+        ===================================================================== */
+        const THEME_NAMES = [
+            "Shimla Dusk","Manali Pine","Spiti Starlight","Kasol Mist","Dharamshala Saffron",
+            "Kinnaur Apple","Kullu Shawl","Chamba Rumal","Rohtang Snow","Dalhousie Cedar",
+            "Kangra Tea","Parvati River","Bir Billing Sky","Tirthan Trout","Sangla Blossom",
+            "Kalpa Sunrise","Key Monastery","Nahan Lake","Solan Mushroom","Palampur Meadow",
+            "Khajjiar Emerald","Narkanda Frost","Kufri Powder","Tabo Clay","Losar Lantern",
+            "Minjar Gold","Dussehra Flame","Rakchham Creek","Chitkul Border","Baralacha Ice",
+            "Pin Valley Slate","Great Himalayan Moss","Beas Rapids","Sutlej Amber","Chandra Tal Cobalt",
+            "Suraj Tal Silver","Prashar Fog","Triund Ridge","McLeod Ganj Prayer","Billing Thermal",
+            "Kaza Twilight","Nako Mirror","Dhankar Cliff","Kibber Night","Komic Altitude",
+            "Langza Fossil","Hikkim Mail","Sarchu Plain","Jispa Breeze","Keylong Dawn",
+            "Udaipur Cedar","Trilokinath Stone","Sissu Waterfall","Atal Portal","Solang Cloud",
+            "Gulaba Velvet","Kothi Gorge","Naggar Castle","Malana Peak","Tosh Drift",
+            "Pulga Forest","Kalga Orchard","Grahan Trail","Rasol Breeze","Bhuntar Confluence",
+            "Bajaura Temple","Mandi Kashi","Rewalsar Lotus","Barot Reservoir","Joginder Terraces",
+            "Baijnath Granite","Chamunda Crimson","Dharamkot Calm","Bhagsu Cascade","Indrahar Granite",
+            "Kareri Glacial","Pong Wetland","Nurpur Fort","Una Sun","Bilaspur Gobind",
+            "Hamirpur Pine","Kasauli Horizon","Chail Palace","Fagu Fog","Mashobra Apple",
+            "Tattapani Spring","Karsog Gold","Rohru Trout","Rampur Lavi","Sarahan Bhimakali",
+            "Bhabha Pass","Kunzum Prayer","Miyar Flower","Tindi Canyon","Killar Cliff",
+            "Pangi Birch","Bharmour Shepherd","Manimahesh Aura","Hadsar Trail","Laka Glacier",
+            "Shoja Canopy","Jalori Meadow","Serolsar Calm","Jibhi Timber","Sainj Valley",
+            "Shangarh Meadow","Gushaini Brook","Banjar Amber","Ani Ridge","Kotgarh Blossom",
+            "Thanedar Dusk","Hatkoti River","Jubbal Orchard","Pabbar Silver","Renuka Emerald",
+            "Paonta Dawn","Haripurdhar Peak","Shillai Cloud","Kullu Nati","Himachal Spirit"
+        ];
+
+        const WEATHER_TYPES = ["Snowfall","Mountain Mist","Autumn Leaves","Apple Blossoms","Fireflies","Light Rain"];
+        const WEATHER_ICONS = {
+            "Snowfall":"❄️","Mountain Mist":"🌫️","Autumn Leaves":"🍂",
+            "Apple Blossoms":"🌸","Fireflies":"✨","Light Rain":"🌧️"
+        };
+
+        const HIMACHAL_THEMES = THEME_NAMES.map((name, i) => {
+            const hue1 = (i * 29 + 195) % 360;
+            const hue2 = (hue1 + 36 + (i % 5) * 14) % 360;
+            const accentHue = (hue1 + 145) % 360;
+            const accent2Hue = (accentHue + 48) % 360;
+            const sat = 48 + (i % 4) * 10;
+            const lTop = 8 + (i % 4) * 3;
+            const lBot = 16 + (i % 5) * 4;
+            return {
+                id: i,
+                name,
+                skyTop: `hsl(${hue1}, ${sat}%, ${lTop}%)`,
+                skyBot: `hsl(${hue2}, ${sat + 6}%, ${lBot}%)`,
+                mtFar: `hsl(${hue2}, ${Math.max(22, sat - 12)}%, ${lBot + 10}%)`,
+                mtMid: `hsl(${hue1}, ${Math.max(24, sat - 6)}%, ${lTop + 14}%)`,
+                mtNear: `hsl(${hue1}, ${Math.max(26, sat - 2)}%, ${Math.max(6, lTop + 2)}%)`,
+                accent: `hsl(${accentHue}, 92%, 62%)`,
+                accent2: `hsl(${accent2Hue}, 95%, 68%)`,
+                glow: `hsla(${accentHue}, 92%, 62%, 0.55)`,
+                weather: WEATHER_TYPES[i % WEATHER_TYPES.length]
+            };
+        });
+
+        /* =====================================================================
+           2. PERSISTENT STORAGE, STREAKS, STATS, BADGES, SKINS & MISSIONS
+        ===================================================================== */
+        const STORE_KEY = "himachal_catch_save_v1";
+        const SKINS = [
+            { id:"woven", name:"Woven Basket", icon:"🧺", req:0 },
+            { id:"topi", name:"Kullu Topi", icon:"🎩", req:0 },
+            { id:"thali", name:"Brass Thali", icon:"🥇", req:500 },
+            { id:"deodar", name:"Deodar Crate", icon:"🪵", req:1500 },
+            { id:"cloud", name:"Cloud Bowl", icon:"☁️", req:3000 }
+        ];
+
+        const BADGES = [
+            { id:"first", name:"First Catch", icon:"⭐", desc:"Catch your first item" },
+            { id:"score500", name:"Valley Explorer", icon:"🏔️", desc:"Score 500 in one game" },
+            { id:"score1500", name:"Peak Master", icon:"👑", desc:"Score 1500 in one game" },
+            { id:"combo10", name:"Rhythm Catcher", icon:"🔥", desc:"Reach 10x combo" },
+            { id:"combo20", name:"Nati Legend", icon:"💃", desc:"Reach 20x combo" },
+            { id:"apple5", name:"Orchard Keeper", icon:"🍎", desc:"Catch 5 Golden Apples" },
+            { id:"fever1", name:"Mountain Spirit", icon:"⚡", desc:"Trigger Fever Mode" },
+            { id:"close5", name:"Brave Dodger", icon:"😅", desc:"5 Bomb Close Calls" },
+            { id:"themes10", name:"Wanderer", icon:"🎨", desc:"Visit 10 themes" },
+            { id:"themes30", name:"Himachal Nomad", icon:"🧭", desc:"Visit 30 themes" },
+            { id:"games5", name:"Regular Guest", icon:"☕", desc:"Play 5 games" },
+            { id:"zen100", name:"Zen Monk", icon:"🧘", desc:"Score 500 in Zen Mode" }
+        ];
+
+        function loadSave() {
+            const fallback = {
+                highScore: 0,
+                lastThemeId: -1,
+                streak: 1,
+                lastLogin: "",
+                selectedSkin: "topi",
+                unlockedBadges: [],
+                leaderboard: [],
+                visitedThemes: [],
+                stats: {
+                    totalCaught: 0,
+                    totalGames: 0,
+                    bestCombo: 1,
+                    totalApples: 0,
+                    closeCalls: 0,
+                    fevers: 0
+                }
+            };
+            try {
+                const raw = localStorage.getItem(STORE_KEY);
+                if (!raw) return fallback;
+                const parsed = JSON.parse(raw);
+                if (!parsed || typeof parsed !== "object") return fallback;
+                return {
+                    ...fallback,
+                    ...parsed,
+                    unlockedBadges: Array.isArray(parsed.unlockedBadges) ? parsed.unlockedBadges : [],
+                    leaderboard: Array.isArray(parsed.leaderboard) ? parsed.leaderboard : [],
+                    visitedThemes: Array.isArray(parsed.visitedThemes) ? parsed.visitedThemes : [],
+                    stats: { ...fallback.stats, ...(parsed.stats && typeof parsed.stats === "object" ? parsed.stats : {}) }
+                };
+            } catch (e) {
+                return fallback;
+            }
+        }
+        checkDailyStreak();
+
+        // Pick non-repeating random theme on load
+        function pickRandomTheme(excludeId) {
+            let next = Math.floor(Math.random() * HIMACHAL_THEMES.length);
+            if (next === excludeId) next = (next + 1 + Math.floor(Math.random() * (HIMACHAL_THEMES.length - 1))) % HIMACHAL_THEMES.length;
+            return HIMACHAL_THEMES[next];
+        }
+
+        let currentTheme = pickRandomTheme(save.lastThemeId);
+
+        function applyTheme(theme, silent = false) {
+            currentTheme = theme;
+            save.lastThemeId = theme.id;
+            if (!save.visitedThemes.includes(theme.id)) {
+                save.visitedThemes.push(theme.id);
+                if (save.visitedThemes.length >= 10) unlockBadge("themes10");
+                if (save.visitedThemes.length >= 30) unlockBadge("themes30");
+            }
+            persistSave();
+
+            const root = document.documentElement;
+            root.style.setProperty("--accent", theme.accent);
+            root.style.setProperty("--accent2", theme.accent2);
+            root.style.setProperty("--glow", theme.glow);
+
+            document.getElementById("startThemePill").textContent = `🏔️ ${theme.name}`;
+            document.getElementById("activeThemeBadge").textContent = `🏔️ ${theme.name}`;
+            document.getElementById("weatherBadge").textContent = `${WEATHER_ICONS[theme.weather]} ${theme.weather}`;
+
+            initWeather();
+            if (!silent) showToast(`Theme: ${theme.name}`);
+        }
+
+        /* =====================================================================
+           3. PROCEDURAL WEB AUDIO ENGINE (Tibetan Singing Bowl Inspired)
+        ===================================================================== */
+        class AudioEngine {
+            constructor() { this.ctx = null; this.muted = false; }
+            init() {
+                try {
+                    if (!this.ctx) {
+                        const AC = window.AudioContext || window.webkitAudioContext;
+                        if (AC) this.ctx = new AC();
+                    }
+                    if (this.ctx && this.ctx.state === "suspended") {
+                        const p = this.ctx.resume();
+                        if (p && typeof p.catch === "function") p.catch(() => {});
+                    }
+                } catch (e) {}
+            }
+                if (this.ctx && this.ctx.state === "suspended") this.ctx.resume();
+            }
+            toggle() {
+                this.muted = !this.muted;
+                document.getElementById("muteBtn").textContent = this.muted ? "🔇" : "🔊";
+            }
+            tone(freq, dur, type = "sine", vol = 0.12, slide = 1) {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const g = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, now);
+                if (slide !== 1) osc.frequency.exponentialRampToValueAtTime(freq * slide, now + dur);
+                g.gain.setValueAtTime(vol, now);
+                g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+                osc.connect(g); g.connect(this.ctx.destination);
+                osc.start(now); osc.stop(now + dur + 0.02);
+            }
+            catchItem(combo, isApple) {
+                const base = isApple ? 698.46 : 523.25;
+                const mult = Math.pow(1.045, Math.min(combo, 14));
+                this.tone(base * mult, 0.15, isApple ? "triangle" : "sine", 0.12, 1.35);
+            }
+            powerUp() {
+                [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+                    setTimeout(() => this.tone(f, 0.22, "triangle", 0.1), i * 55);
+                });
+            }
+            levelUp() {
+                // Resonant singing bowl harmonic chord
+                this.tone(261.63, 0.9, "sine", 0.14);
+                this.tone(523.25, 0.8, "sine", 0.08);
+                this.tone(783.99, 0.65, "sine", 0.05);
+            }
+            bomb() { this.tone(150, 0.3, "sawtooth", 0.18, 0.28); }
+            shield() { this.tone(420, 0.2, "sine", 0.14, 2.0); }
+            fever() {
+                [440, 554.37, 659.25, 880, 1108.73].forEach((f, i) => {
+                    setTimeout(() => this.tone(f, 0.32, "triangle", 0.11), i * 45);
+                });
+            }
+        }
+        const sfx = new AudioEngine();
+
+        /* =====================================================================
+           4. DOM & UI HELPERS
+        ===================================================================== */
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+
+        function showToast(msg) {
+            const box = document.getElementById("toastContainer");
+            const el = document.createElement("div");
+            el.className = "toast";
+            el.textContent = msg;
+            box.appendChild(el);
+            setTimeout(() => el.remove(), 2600);
+        }
+
+        function unlockBadge(id) {
+            if (save.unlockedBadges.includes(id)) return;
+            const b = BADGES.find(x => x.id === id);
+            if (!b) return;
+            save.unlockedBadges.push(id);
+            persistSave();
+            showToast(`🏅 Badge Unlocked: ${b.name}`);
+            sfx.powerUp();
+        }
+
+        /* =====================================================================
+           5. MISSIONS ENGINE (3 Rotating Active Objectives)
+        ===================================================================== */
+        const MISSION_POOL = [
+            { id:"catch", label:"Catch items", target:15, reward:120 },
+            { id:"combo", label:"Reach combo streak", target:8, reward:150 },
+            { id:"power", label:"Collect power ups", target:2, reward:100 },
+            { id:"apple", label:"Catch Golden Apples", target:1, reward:200 },
+            { id:"close", label:"Bomb close calls", target:2, reward:140 },
+            { id:"score", label:"Score points this run", target:300, reward:160 }
+        ];
+        let missions = [];
+
+        function rollMissions() {
+            const shuffled = [...MISSION_POOL].sort(() => Math.random() - 0.5).slice(0, 3);
+            missions = shuffled.map(m => ({ ...m, progress: 0, done: false }));
+            renderMissionsUI();
+        }
+
+        function progressMission(type, amt = 1, setMax = false) {
+            let changed = false;
+            for (const m of missions) {
+                if (m.done || m.id !== type) continue;
+                m.progress = setMax ? Math.max(m.progress, amt) : m.progress + amt;
+                if (m.progress >= m.target) {
+                    m.progress = m.target;
+                    m.done = true;
+                    score += m.reward;
+                    showToast(`🎯 Mission Clear! +${m.reward}`);
+                    sfx.powerUp();
+                }
+                changed = true;
+            }
+            if (changed) renderMissionsUI();
+        }
+
+        function renderMissionsUI() {
+            const populate = container => {
+                container.textContent = "";
+                for (const m of missions) {
+                    const row = document.createElement("div");
+                    row.className = "stat-box";
+                    row.style.cssText = "display:flex;justify-content:space-between;align-items:center;";
+                    const left = document.createElement("div");
+                    const title = document.createElement("div");
+                    title.style.cssText = "font-size:0.82rem;font-weight:800;";
+                    title.textContent = `${m.done ? "✅" : "🎯"} ${m.label}`;
+                    const prog = document.createElement("div");
+                    prog.style.cssText = "font-size:0.7rem;opacity:0.7;";
+                    prog.textContent = `${m.progress} / ${m.target}`;
+                    left.append(title, prog);
+                    const badge = document.createElement("span");
+                    badge.className = "badge";
+                    badge.style.color = "var(--accent2)";
+                    badge.textContent = `+${m.reward}`;
+                    row.append(left, badge);
+                    container.appendChild(row);
+                }
+            };
+            populate(document.getElementById("missionsList"));
+            populate(document.getElementById("pauseMissions"));
+        }
+
+        /* =====================================================================
+           6. GAME STATE, MODES, DIFFICULTY & ENTITIES
+        ===================================================================== */
+        let mode = "classic"; // classic | zen | time
+        let diff = "normal";  // easy | normal | pro
+        let state = "start";  // start | playing | paused | gameover
+        let touchMode = "auto"; // auto | on | off
+
+        let width = window.innerWidth, height = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
+        let score = 0, lives = 3, maxLives = 5, level = 1, combo = 0, maxCombo = 1;
+        let comboTimer = 0, comboMaxTime = 3.2;
+        let timeLeft = 60;
+        let feverTimer = 0;
+
+        const powers = { magnet:0, shield:false, slowmo:0, double:0 };
+        const paddle = { x: width/2, targetX: width/2, y: height - 90, w: 112, h: 22, speed: 820, pulse: 0 };
+        const keys = { left:false, right:false };
+
+        let items = [], particles = [], popups = [], weather = [], stars = [];
+        let lastTime = 0, spawnTimer = 0.4, shakeTime = 0, shakeAmt = 0, levelFlash = 0;
+
+        function initStars() {
+            stars = Array.from({ length: 55 }, () => ({
+                x: Math.random() * width,
+                y: Math.random() * height * 0.65,
+                r: Math.random() * 1.7 + 0.4,
+                tw: Math.random() * Math.PI * 2
+            }));
+        }
+
+        function initWeather() {
+            const count = width < 500 ? 32 : 58;
+            weather = Array.from({ length: count }, () => ({
+                x: Math.random() * width,
+                y: Math.random() * height,
+                vx: (Math.random() - 0.5) * 35,
+                vy: 28 + Math.random() * 55,
+                size: 2 + Math.random() * 4,
+                phase: Math.random() * Math.PI * 2
+            }));
+        }
+
+        function resize() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = Math.floor(width * dpr);
+            canvas.height = Math.floor(height * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            paddle.w = Math.max(76, Math.min(132, width * 0.22));
+            paddle.y = height - Math.max(72, height * 0.12);
+            paddle.x = Math.max(paddle.w/2, Math.min(width - paddle.w/2, paddle.x));
+            paddle.targetX = paddle.x;
+            initStars();
+            initWeather();
+            updateTouchControlsVisibility();
+        }
+        window.addEventListener("resize", resize);
+        window.addEventListener("orientationchange", () => setTimeout(resize, 120));
+        function updateTouchControlsVisibility() {
+            const tc = document.getElementById("touchControls");
+            const show = state === "playing" && (touchMode === "on" || (touchMode === "auto" && ("ontouchstart" in window || width < 768)));
+            tc.classList.toggle("hidden", !show);
+        }
+
+        /* =====================================================================
+           7. CONTROLS (Mouse, Touch Drag, Buttons, Keyboard A/D, Arrows, Space)
+        ===================================================================== */
+        function setTarget(x) {
+            paddle.targetX = Math.max(paddle.w/2, Math.min(width - paddle.w/2, x));
+        }
+        canvas.addEventListener("mousemove", e => { if (state === "playing") setTarget(e.clientX); });
+        canvas.addEventListener("touchstart", e => { if (state === "playing" && e.touches[0]) setTarget(e.touches[0].clientX); }, { passive: true });
+        canvas.addEventListener("touchmove", e => { if (state === "playing" && e.touches[0]) setTarget(e.touches[0].clientX); }, { passive: true });
+
+        window.addEventListener("keydown", e => {
+            if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = true;
+            if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = true;
+            if (e.key === " ") {
+                e.preventDefault();
+                if (state === "playing") pauseGame();
+                else if (state === "paused") resumeGame();
+            }
+            if (e.key === "Escape") {
+                const openModals = ["themesModal","missionsModal","statsModal","badgesModal"];
+                let closedAny = false;
+                openModals.forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el && !el.classList.contains("hidden")) {
+                        el.classList.add("hidden");
+                        closedAny = true;
+                    }
+                });
+                if (!closedAny && state === "playing") pauseGame();
+            }
+        });
+        window.addEventListener("keyup", e => {
+            if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = false;
+            if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = false;
+        });
+
+        const tLeft = document.getElementById("touchLeft");
+        const tRight = document.getElementById("touchRight");
+        tLeft.addEventListener("pointerdown", () => keys.left = true);
+        tLeft.addEventListener("pointerup", () => keys.left = false);
+        tLeft.addEventListener("pointerleave", () => keys.left = false);
+        tRight.addEventListener("pointerdown", () => keys.right = true);
+        tRight.addEventListener("pointerup", () => keys.right = false);
+        tRight.addEventListener("pointerleave", () => keys.right = false);
+
+        /* =====================================================================
+           8. GAME FLOW
+        ===================================================================== */
+        function startGame() {
+            sfx.init();
+            state = "playing";
+            score = 0; level = 1; combo = 0; maxCombo = 1; comboTimer = 0;
+            lives = diff === "easy" ? 4 : diff === "pro" ? 2 : 3;
+            timeLeft = 60; feverTimer = 0;
+            powers.magnet = 0; powers.shield = false; powers.slowmo = 0; powers.double = 0;
+            items = []; particles = []; popups = [];
+            spawnTimer = 0.25; shakeTime = 0; levelFlash = 0;
+            paddle.x = width / 2; paddle.targetX = width / 2;
+
+            rollMissions();
+            document.getElementById("startScreen").classList.add("hidden");
+            document.getElementById("gameOverScreen").classList.add("hidden");
+            document.getElementById("pauseScreen").classList.add("hidden");
+            document.getElementById("hud").classList.remove("hidden");
+            updateTouchControlsVisibility();
+            updateHUD();
+        }
+
+        function pauseGame() {
+            if (state !== "playing") return;
+            state = "paused";
+            renderMissionsUI();
+            document.getElementById("pauseScreen").classList.remove("hidden");
+            updateTouchControlsVisibility();
+        }
+
+        function resumeGame() {
+            if (state !== "paused") return;
+            state = "playing";
+            document.getElementById("pauseScreen").classList.add("hidden");
+            updateTouchControlsVisibility();
+        }
+
+        function goHome() {
+            state = "start";
+            document.getElementById("hud").classList.add("hidden");
+            document.getElementById("pauseScreen").classList.add("hidden");
+            document.getElementById("gameOverScreen").classList.add("hidden");
+            document.getElementById("startScreen").classList.remove("hidden");
+            updateTouchControlsVisibility();
+            renderSkins();
+        }
+
+        function endGame() {
+            state = "gameover";
+            document.getElementById("hud").classList.add("hidden");
+            document.getElementById("gameOverScreen").classList.remove("hidden");
+            updateTouchControlsVisibility();
+
+            save.stats.totalGames++;
+            if (maxCombo > save.stats.bestCombo) save.stats.bestCombo = maxCombo;
+            if (save.stats.totalGames >= 5) unlockBadge("games5");
+            if (mode === "zen" && score >= 500) unlockBadge("zen100");
+
+            const isNew = score > save.highScore;
+            if (isNew) save.highScore = score;
+
+            // Update Top 5 Leaderboard
+            save.leaderboard.push({
+                score,
+                theme: currentTheme.name,
+                mode,
+                date: new Date().toLocaleDateString()
+            });
+            save.leaderboard.sort((a, b) => b.score - a.score);
+            save.leaderboard = save.leaderboard.slice(0, 5);
+            persistSave();
+
+            document.getElementById("finalScore").textContent = score.toLocaleString();
+            document.getElementById("finalBest").textContent = save.highScore.toLocaleString();
+            document.getElementById("finalLevel").textContent = level;
+            document.getElementById("finalCombo").textContent = `x${maxCombo}`;
+            document.getElementById("newRecordBadge").classList.toggle("hidden", !isNew);
+        }
+
+        /* =====================================================================
+           9. SPAWNING, PARTICLES & POPUPS
+        ===================================================================== */
+        function addParticles(x, y, color, count = 14, mult = 1) {
+            const room = Math.max(0, 140 - particles.length);
+            const actual = Math.min(count, room);
+            for (let i = 0; i < actual; i++) {
+                const a = (Math.PI * 2 * i) / actual + (Math.random() - 0.5) * 0.5;
+                const sp = (70 + Math.random() * 190) * mult;
+                particles.push({
+                    x, y, vx: Math.cos(a)*sp, vy: Math.sin(a)*sp,
+                    size: 2.5 + Math.random() * 3.5, life: 1, decay: 1.7 + Math.random(), color
+                });
+            }
+        }
+        function addConfetti(count = 36) {
+            const cols = [currentTheme.accent, currentTheme.accent2, "#ff6b6b", "#51cf66", "#fcc419"];
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x: Math.random() * width, y: -10,
+                    vx: (Math.random() - 0.5) * 180, vy: 120 + Math.random() * 180,
+                    size: 4 + Math.random() * 4, life: 1.6, decay: 0.7,
+                    color: cols[i % cols.length]
+                });
+            }
+        }
+        function addPopup(x, y, text, color = "#fff", size = 19) {
+            popups.push({ x, y, text, color, size, life: 1, vy: -72 });
+        }
+        function shake(amt, dur) { shakeAmt = amt; shakeTime = dur; }
+
+        function spawnItem() {
+            const margin = 32;
+            const x = margin + Math.random() * (width - margin * 2);
+            const r = Math.random();
+            const diffMult = diff === "easy" ? 0.82 : diff === "pro" ? 1.24 : 1;
+            const baseSpeed = (185 + (level - 1) * 28 + Math.random() * 60) * diffMult;
+
+            let bombChance = mode === "zen" ? 0 : Math.min(0.32, 0.14 + (level - 1) * 0.025) * diffMult;
+            let type = "star", radius = 16, color = currentTheme.accent2;
+
+            if (r < bombChance) {
+                type = "bomb"; radius = 17; color = "#ff3b5c";
+            } else if (r < bombChance + 0.035) {
+                type = "apple"; radius = 18; color = "#ffd43b";
+            } else if (r < bombChance + 0.125) {
+                const pList = ["magnet","shield","slowmo","double","heart","clear"];
+                type = pList[Math.floor(Math.random() * pList.length)];
+                radius = 18;
+                color = currentTheme.accent;
+            } else if (r < bombChance + 0.34) {
+                type = "gem"; radius = 15; color = currentTheme.accent;
+            }
+
+            items.push({
+                x, y: -28, radius, type, color,
+                speed: baseSpeed * (type === "gem" ? 1.12 : 1),
+                angle: Math.random() * Math.PI * 2,
+                spin: (Math.random() - 0.5) * 4,
+                nearMissed: false
+            });
+        }
+
+        function getComboMult() {
+            if (feverTimer > 0) return 3;
+            if (combo >= 15) return 5;
+            if (combo >= 10) return 4;
+            if (combo >= 6) return 3;
+            if (combo >= 3) return 2;
+            return 1;
+        }
+
+        function updateHUD() {
+            document.getElementById("scoreVal").textContent = score.toLocaleString();
+            document.getElementById("levelVal").textContent = level;
+            const mult = getComboMult();
+            const cb = document.getElementById("comboBadge");
+            cb.textContent = `x${mult}`;
+            cb.classList.toggle("hidden", mult <= 1 || feverTimer > 0);
+            document.getElementById("feverBadge").classList.toggle("hidden", feverTimer <= 0);
+            document.getElementById("comboBar").style.width = `${Math.min(100, (comboTimer / comboMaxTime) * 100)}%`;
+
+            const tb = document.getElementById("timerBadge");
+            tb.classList.toggle("hidden", mode !== "time");
+            if (mode === "time") tb.textContent = `⏱ ${Math.ceil(timeLeft)}s`;
+
+            let hearts = mode === "zen" ? "🧘 ZEN" : "";
+            if (mode !== "zen") {
+                for (let i = 0; i < Math.max(3, lives); i++) {
+                    hearts += i < lives ? "❤️" : "🖤";
+                }
+            }
+            if (powers.shield) hearts += " 🛡️";
+            document.getElementById("livesVal").innerHTML = hearts;
+
+            const pills = [];
+            if (powers.magnet > 0) pills.push(`<span class="badge">🧲 ${Math.ceil(powers.magnet)}s</span>`);
+            if (powers.slowmo > 0) pills.push(`<span class="badge">⏳ ${Math.ceil(powers.slowmo)}s</span>`);
+            if (powers.double > 0) pills.push(`<span class="badge">⚡ 2X ${Math.ceil(powers.double)}s</span>`);
+            document.getElementById("statusStrip").innerHTML = pills.join("");
+        }
+
+        /* =====================================================================
+           10. UPDATE & RENDER LOOP
+        ===================================================================== */
+        function update(dt) {
+            if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+            if (levelFlash > 0) levelFlash = Math.max(0, levelFlash - dt * 1.6);
+            if (paddle.pulse > 0) paddle.pulse = Math.max(0, paddle.pulse - dt * 4);
+
+            // Weather always gently animates
+            const slow = powers.slowmo > 0 ? 0.45 : 1;
+            for (const w of weather) {
+                w.phase += dt * 2;
+                w.x += (w.vx + Math.sin(w.phase) * 18) * dt * slow;
+                w.y += w.vy * dt * slow;
+                if (w.y > height + 10) { w.y = -10; w.x = Math.random() * width; }
+                if (w.x > width + 10) w.x = -10;
+                if (w.x < -10) w.x = width + 10;
+            }
+
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 240 * dt;
+                p.life -= p.decay * dt;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+            for (let i = popups.length - 1; i >= 0; i--) {
+                const pop = popups[i];
+                pop.y += pop.vy * dt; pop.vy *= 0.94;
+                pop.life -= dt * 1.1;
+                if (pop.life <= 0) popups.splice(i, 1);
+            }
+
+            if (state !== "playing") return;
+
+            if (mode === "time") {
+                timeLeft -= dt;
+                if (timeLeft <= 0) { timeLeft = 0; endGame(); return; }
+            }
+
+            if (comboTimer > 0) {
+                comboTimer -= dt;
+                if (comboTimer <= 0) { combo = 0; comboTimer = 0; }
+            }
+
+            if (feverTimer > 0) feverTimer = Math.max(0, feverTimer - dt);
+            if (powers.magnet > 0) powers.magnet = Math.max(0, powers.magnet - dt);
+            if (powers.slowmo > 0) powers.slowmo = Math.max(0, powers.slowmo - dt);
+            if (powers.double > 0) powers.double = Math.max(0, powers.double - dt);
+
+            if (keys.left) paddle.targetX -= paddle.speed * dt;
+            if (keys.right) paddle.targetX += paddle.speed * dt;
+            paddle.targetX = Math.max(paddle.w/2, Math.min(width - paddle.w/2, paddle.targetX));
+            paddle.x += (paddle.targetX - paddle.x) * Math.min(1, dt * 18);
+
+            const spawnInterval = Math.max(0.28, 0.85 - (level - 1) * 0.05);
+            spawnTimer -= dt * slow;
+            if (spawnTimer <= 0) {
+                spawnItem();
+                spawnTimer = spawnInterval * (0.75 + Math.random() * 0.45);
+            }
+
+            const pL = paddle.x - paddle.w/2 - 8, pR = paddle.x + paddle.w/2 + 8;
+            const pT = paddle.y - paddle.h/2 - 6, pB = paddle.y + paddle.h/2 + 14;
+
+            for (let i = items.length - 1; i >= 0; i--) {
+                const it = items[i];
+                it.y += it.speed * slow * dt;
+                it.angle += it.spin * dt;
+
+                // Magnet or Fever auto-pull
+                if ((powers.magnet > 0 || feverTimer > 0) && (it.type === "star" || it.type === "gem" || it.type === "apple")) {
+                    const dx = paddle.x - it.x, dy = paddle.y - it.y;
+                    const dist = Math.hypot(dx, dy);
+                    if (dist < 310 && dist > 1) {
+                        const pull = (1 - dist / 310) * 720;
+                        it.x += (dx / dist) * pull * dt;
+                        it.y += (dy / dist) * pull * dt;
+                    }
+                }
+
+                const hit = it.y + it.radius >= pT && it.y - it.radius <= pB && it.x + it.radius >= pL && it.x - it.radius <= pR;
+                if (hit) {
+                    handleCatch(it);
+                    items.splice(i, 1);
+                    continue;
+                }
+
+                // Bomb Near-Miss Bonus
+                if (it.type === "bomb" && !it.nearMissed && it.y > paddle.y + 8 && it.y < paddle.y + 60) {
+                    const distX = Math.abs(it.x - paddle.x);
+                    if (distX > paddle.w/2 && distX < paddle.w/2 + 54) {
+                        it.nearMissed = true;
+                        score += 25;
+                        save.stats.closeCalls++;
+                        if (save.stats.closeCalls >= 5) unlockBadge("close5");
+                        progressMission("close", 1);
+                        addPopup(it.x, it.y - 20, "CLOSE CALL +25", "#74c0fc", 18);
+                    }
+                }
+
+                if (it.y > height + 30) items.splice(i, 1);
+            }
+
+            updateHUD();
+        }
+
+        function handleCatch(it) {
+            paddle.pulse = 1;
+            if (it.type === "star" || it.type === "gem" || it.type === "apple") {
+                combo++;
+                comboTimer = comboMaxTime;
+                save.stats.totalCaught++;
+                if (save.stats.totalCaught === 1) unlockBadge("first");
+                if (combo > maxCombo) maxCombo = combo;
+                if (combo >= 10) unlockBadge("combo10");
+                if (combo >= 20) unlockBadge("combo20");
+
+                const mult = getComboMult() * (powers.double > 0 ? 2 : 1);
+                const base = it.type === "apple" ? 75 : it.type === "gem" ? 25 : 10;
+                const gain = base * mult;
+                score += gain;
+
+                if (it.type === "apple") {
+                    save.stats.totalApples++;
+                    if (save.stats.totalApples >= 5) unlockBadge("apple5");
+                    progressMission("apple", 1);
+                    addPopup(it.x, it.y - 18, `GOLDEN APPLE +${gain}`, "#ffd43b", 22);
+                } else {
+                    const calls = ["WAH!","SHABAASH!","SUPER!","NICE!"];
+                    const msg = combo % 5 === 0 ? `${calls[Math.floor(Math.random()*calls.length)]} +${gain}` : `+${gain}`;
+                    addPopup(it.x, it.y - 14, msg, it.color, combo % 5 === 0 ? 22 : 18);
+                }
+
+                progressMission("catch", 1);
+                progressMission("combo", combo, true);
+                progressMission("score", score, true);
+                sfx.catchItem(combo, it.type === "apple");
+                addParticles(it.x, it.y, it.color, it.type === "apple" ? 24 : 12);
+
+                // Trigger Fever / Mountain Spirit Mode every 14 streak
+                if (combo > 0 && combo % 14 === 0 && feverTimer <= 0) {
+                    feverTimer = 6;
+                    save.stats.fevers++;
+                    unlockBadge("fever1");
+                    sfx.fever();
+                    addPopup(width / 2, height * 0.28, "MOUNTAIN SPIRIT FEVER!", "#ffd43b", 28);
+                    addConfetti(30);
+                }
+
+                if (score >= 500) unlockBadge("score500");
+                if (score >= 1500) unlockBadge("score1500");
+
+                const nextLvl = Math.floor(score / 300) + 1;
+                if (nextLvl > level) {
+                    level = nextLvl;
+                    levelFlash = 1;
+                    sfx.levelUp();
+                    addConfetti(38);
+                    applyTheme(pickRandomTheme(currentTheme.id), true);
+                    addPopup(width / 2, height * 0.34, `LEVEL ${level}: ${currentTheme.name}`, "#ffffff", 26);
+                }
+            } else if (it.type === "bomb") {
+                if (powers.shield) {
+                    powers.shield = false;
+                    sfx.shield();
+                    addParticles(it.x, it.y, "#38bdf8", 22, 1.3);
+                    addPopup(it.x, it.y - 18, "SHIELD BLOCK!", "#38bdf8", 22);
+                    shake(5, 0.16);
+                } else {
+                    lives--;
+                    combo = 0; comboTimer = 0;
+                    sfx.bomb();
+                    addParticles(it.x, it.y, "#ff3b5c", 28, 1.4);
+                    addPopup(it.x, it.y - 18, "OUCH!", "#ff6b6b", 24);
+                    shake(12, 0.3);
+                    if (lives <= 0) endGame();
+                }
+            } else {
+                // Power ups
+                progressMission("power", 1);
+                sfx.powerUp();
+                addParticles(it.x, it.y, it.color, 20, 1.2);
+                if (it.type === "magnet") { powers.magnet = 7; addPopup(it.x, it.y - 16, "MAGNET!", "#c084fc", 22); }
+                else if (it.type === "shield") { powers.shield = true; addPopup(it.x, it.y - 16, "SHIELD!", "#38bdf8", 22); }
+                else if (it.type === "slowmo") { powers.slowmo = 6; addPopup(it.x, it.y - 16, "SLOW MO!", "#2dd4bf", 22); }
+                else if (it.type === "double") { powers.double = 8; addPopup(it.x, it.y - 16, "2X POINTS!", "#fb923c", 22); }
+                else if (it.type === "heart") {
+                    lives = Math.min(maxLives, lives + 1);
+                    addPopup(it.x, it.y - 16, "+1 HEART", "#ff6b8b", 22);
+                } else if (it.type === "clear") {
+                    let count = 0;
+                    items.forEach(o => {
+                        if (o.type === "bomb") { o.type = "star"; o.color = "#ffd43b"; count++; }
+                    });
+                    addPopup(it.x, it.y - 16, count > 0 ? `CLEARED ${count} BOMBS` : "CLEAR BONUS +50", "#ffd43b", 22);
+                    if (count === 0) score += 50;
+                }
+            }
+        }
+
+        function drawMountainRange(baseY, amp, freq, color, offset = 0) {
+            ctx.beginPath();
+            ctx.moveTo(0, height);
+            for (let x = 0; x <= width + 20; x += 24) {
+                const h = Math.abs(Math.sin(x * freq + offset)) * amp + Math.abs(Math.cos(x * freq * 1.9 + offset)) * (amp * 0.42);
+                ctx.lineTo(x, baseY - h);
+            }
+            ctx.lineTo(width, height);
+            ctx.closePath();
+            ctx.fillStyle = color;
+            ctx.fill();
+        }
+
+        function drawPrayerFlags() {
+            const cols = ["#3b82f6","#ffffff","#ef4444","#22c55e","#eab308"];
+            ctx.save();
+            ctx.globalAlpha = 0.55;
+            ctx.strokeStyle = "rgba(255,255,255,0.4)";
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(0, 26);
+            ctx.quadraticCurveTo(width / 2, 62, width, 22);
+            ctx.stroke();
+
+            const count = Math.min(20, Math.floor(width / 54));
+            for (let i = 1; i < count; i++) {
+                const t = i / count;
+                const x = t * width;
+                const y = (1-t)*(1-t)*26 + 2*(1-t)*t*62 + t*t*22;
+                ctx.fillStyle = cols[i % cols.length];
+                ctx.fillRect(x - 7, y, 14, 17);
+            }
+            ctx.restore();
+        }
+
+        function drawBasket() {
+            ctx.save();
+            const scale = 1 + paddle.pulse * 0.08;
+            const w = paddle.w * scale, h = paddle.h;
+            const x = paddle.x - w/2, y = paddle.y - h/2;
+
+            if (feverTimer > 0) {
+                ctx.shadowBlur = 32;
+                ctx.shadowColor = "#ffd43b";
+            } else {
+                ctx.shadowBlur = 20;
+                ctx.shadowColor = currentTheme.accent;
+            }
+
+            if (powers.shield) {
+                ctx.beginPath();
+                ctx.roundRect(x - 10, y - 14, w + 20, h + 24, 24);
+                ctx.strokeStyle = "#38bdf8";
+                ctx.lineWidth = 3;
+                ctx.stroke();
+            }
+
+            if (save.selectedSkin === "topi") {
+                // Iconic Kullu Topi Basket
+                ctx.fillStyle = "#5c3d2e";
+                ctx.beginPath(); ctx.roundRect(x, y, w, h + 4, 8); ctx.fill();
+                // Geometric Himachali Band
+                const bandCols = [currentTheme.accent, "#ff4d6d", "#ffd43b", "#22c55e"];
+                const seg = (w - 8) / bandCols.length;
+                bandCols.forEach((c, idx) => {
+                    ctx.fillStyle = c;
+                    ctx.fillRect(x + 4 + idx * seg, y + 4, seg, 7);
+                });
+            } else if (save.selectedSkin === "thali") {
+                ctx.fillStyle = "#f59f00";
+                ctx.beginPath(); ctx.roundRect(x, y, w, h, 14); ctx.fill();
+                ctx.fillStyle = "#ffe066";
+                ctx.beginPath(); ctx.roundRect(x + 8, y + 3, w - 16, 6, 4); ctx.fill();
+            } else if (save.selectedSkin === "deodar") {
+                ctx.fillStyle = "#8d5524";
+                ctx.beginPath(); ctx.roundRect(x, y, w, h + 3, 6); ctx.fill();
+                ctx.strokeStyle = "#c68642"; ctx.lineWidth = 2; ctx.strokeRect(x + 3, y + 3, w - 6, h - 3);
+            } else if (save.selectedSkin === "cloud") {
+                ctx.fillStyle = "#f8f9fa";
+                ctx.beginPath(); ctx.roundRect(x, y, w, h + 2, 16); ctx.fill();
+            } else {
+                const grad = ctx.createLinearGradient(x, y, x + w, y);
+                grad.addColorStop(0, currentTheme.accent);
+                grad.addColorStop(1, currentTheme.accent2);
+                ctx.fillStyle = grad;
+                ctx.beginPath(); ctx.roundRect(x, y, w, h, 10); ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        function render() {
+            ctx.save();
+            // Dynamic Sky Gradient
+            const grad = ctx.createLinearGradient(0, 0, 0, height);
+            grad.addColorStop(0, currentTheme.skyTop);
+            grad.addColorStop(1, currentTheme.skyBot);
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, width, height);
+
+            if (shakeTime > 0) {
+                ctx.translate((Math.random()-0.5)*shakeAmt*2, (Math.random()-0.5)*shakeAmt*2);
+            }
+
+            // Twinkling Stars
+            for (const s of stars) {
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                ctx.fillStyle = "rgba(255,255,255,0.55)";
+                ctx.fill();
+            }
+
+            // Layered Parallax Himalayan Peaks
+            const shift = (paddle.x - width/2) * 0.03;
+            drawMountainRange(height * 0.72, height * 0.24, 0.0045, currentTheme.mtFar, shift * 0.4 + 1.2);
+            drawMountainRange(height * 0.84, height * 0.19, 0.006, currentTheme.mtMid, shift * 0.8 + 3.5);
+            drawMountainRange(height * 0.96, height * 0.14, 0.008, currentTheme.mtNear, shift * 1.2 + 6.1);
+
+            drawPrayerFlags();
+
+            // Weather Particles
+            ctx.save();
+            for (const w of weather) {
+                ctx.beginPath();
+                if (currentTheme.weather === "Light Rain") {
+                    ctx.strokeStyle = "rgba(200,235,255,0.45)";
+                    ctx.moveTo(w.x, w.y); ctx.lineTo(w.x - 2, w.y + 12); ctx.stroke();
+                } else {
+                    ctx.fillStyle = currentTheme.weather === "Autumn Leaves" ? "rgba(255,146,43,0.65)" :
+                                    currentTheme.weather === "Apple Blossoms" ? "rgba(255,180,210,0.75)" :
+                                    currentTheme.weather === "Fireflies" ? "rgba(255,235,100,0.8)" :
+                                    "rgba(255,255,255,0.55)";
+                    ctx.arc(w.x, w.y, w.size * 0.65, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+            ctx.restore();
+
+            if (levelFlash > 0) {
+                ctx.fillStyle = `rgba(255,255,255,${levelFlash * 0.22})`;
+                ctx.fillRect(0, 0, width, height);
+            }
+            if (feverTimer > 0) {
+                ctx.fillStyle = "rgba(255,212,59,0.08)";
+                ctx.fillRect(0, 0, width, height);
+            }
+
+            // Falling Items
+            const emojiMap = {
+                star:"⭐", gem:"💎", apple:"🍎", bomb:"💣",
+                magnet:"🧲", shield:"🛡️", slowmo:"⏳", double:"⚡", heart:"💖", clear:"💥"
+            };
+            ctx.textAlign = "center"; ctx.textBaseline = "middle";
+            for (const it of items) {
+                ctx.save();
+                ctx.translate(it.x, it.y);
+                ctx.shadowBlur = 16; ctx.shadowColor = it.color;
+                ctx.font = `${it.radius * 1.75}px sans-serif`;
+                ctx.fillText(emojiMap[it.type] || "⭐", 0, 1);
+                ctx.restore();
+            }
+
+            if (state === "playing" || state === "paused") drawBasket();
+
+            for (const p of particles) {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.life);
+                ctx.fillStyle = p.color;
+                ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+                ctx.restore();
+            }
+
+            for (const pop of popups) {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, pop.life);
+                ctx.font = `900 ${pop.size}px system-ui, sans-serif`;
+                ctx.textAlign = "center";
+                ctx.fillStyle = pop.color;
+                ctx.fillText(pop.text, pop.x, pop.y);
+                ctx.restore();
+            }
+
+            ctx.restore();
+        }
+
+        function loop(ts) {
+            if (!lastTime) lastTime = ts;
+            const dt = Math.min((ts - lastTime) / 1000, 0.05);
+            lastTime = ts;
+            update(dt);
+            render();
+            requestAnimationFrame(loop);
+        }
+
+        /* =====================================================================
+           11. UI EVENT WIRING & MODALS
+        ===================================================================== */
+        function renderSkins() {
+            const container = document.getElementById("skinSelector");
+            container.textContent = "";
+            for (const s of SKINS) {
+                const locked = save.highScore < s.req;
+                const active = save.selectedSkin === s.id;
+                const btn = document.createElement("button");
+                btn.className = `btn btn-pill${active ? " active" : ""}`;
+                btn.textContent = `${s.icon} ${s.name}${locked ? ` (${s.req})` : ""}`;
+                if (locked) {
+                    btn.disabled = true;
+                    btn.style.opacity = "0.45";
+                } else {
+                    btn.addEventListener("click", () => {
+                        save.selectedSkin = s.id;
+                        persistSave();
+                        renderSkins();
+                    });
+                }
+                container.appendChild(btn);
+            }
+        }
+
+        function renderThemeGrid(filter = "") {
+            const q = filter.toLowerCase();
+            const grid = document.getElementById("themeGrid");
+            grid.textContent = "";
+            const frag = document.createDocumentFragment();
+            for (const t of HIMACHAL_THEMES) {
+                if (!t.name.toLowerCase().includes(q)) continue;
+                const tile = document.createElement("button");
+                tile.type = "button";
+                tile.className = `theme-tile${t.id === currentTheme.id ? " selected" : ""}`;
+                tile.style.background = `linear-gradient(135deg, ${t.skyTop}, ${t.skyBot})`;
+                tile.textContent = `${t.id + 1}. ${t.name}`;
+                const sub = document.createElement("div");
+                sub.style.cssText = "font-size:0.62rem;opacity:0.85;";
+                sub.textContent = `${WEATHER_ICONS[t.weather]} ${t.weather}`;
+                tile.appendChild(sub);
+                tile.addEventListener("click", () => {
+                    applyTheme(t);
+                    renderThemeGrid(document.getElementById("themeSearch").value);
+                });
+                frag.appendChild(tile);
+            }
+            grid.appendChild(frag);
+        }
+
+        function renderStatsModal() {
+            const statsGrid = document.getElementById("statsGrid");
+            statsGrid.textContent = "";
+            const entries = [
+                ["Total Caught", String(save.stats.totalCaught)],
+                ["Total Games", String(save.stats.totalGames)],
+                ["Best Combo", `x${save.stats.bestCombo}`],
+                ["Themes Visited", `${save.visitedThemes.length}/120`]
+            ];
+            for (const [label, val] of entries) {
+                const box = document.createElement("div");
+                box.className = "stat-box";
+                const l = document.createElement("div");
+                l.className = "stat-label"; l.textContent = label;
+                const v = document.createElement("div");
+                v.className = "stat-val"; v.textContent = val;
+                box.append(l, v);
+                statsGrid.appendChild(box);
+            }
+
+            const lbEl = document.getElementById("leaderboardList");
+            lbEl.textContent = "";
+            if (!save.leaderboard.length) {
+                const empty = document.createElement("div");
+                empty.style.cssText = "opacity:0.7;font-size:0.82rem;text-align:center;";
+                empty.textContent = "Play a game to record scores!";
+                lbEl.appendChild(empty);
+                return;
+            }
+            save.leaderboard.forEach((e, i) => {
+                const row = document.createElement("div");
+                row.className = "stat-box";
+                row.style.cssText = "display:flex;justify-content:space-between;align-items:center;";
+                const left = document.createElement("div");
+                const strong = document.createElement("strong");
+                strong.textContent = `#${i+1} ${Number(e.score || 0).toLocaleString()} `;
+                const modeSpan = document.createElement("span");
+                modeSpan.style.cssText = "font-size:0.7rem;opacity:0.7;";
+                modeSpan.textContent = `(${e.mode || "classic"})`;
+                left.append(strong, modeSpan);
+                const right = document.createElement("div");
+                right.style.cssText = "font-size:0.7rem;opacity:0.8;";
+                right.textContent = String(e.theme || "Himachal");
+                row.append(left, right);
+                lbEl.appendChild(row);
+            });
+        }
+
+        function renderBadgesModal() {
+            const grid = document.getElementById("badgesGrid");
+            grid.textContent = "";
+            for (const b of BADGES) {
+                const got = save.unlockedBadges.includes(b.id);
+                const box = document.createElement("div");
+                box.className = "stat-box";
+                box.style.opacity = got ? "1" : "0.42";
+                const title = document.createElement("div");
+                title.style.cssText = "font-size:0.85rem;font-weight:900;";
+                title.textContent = `${b.icon} ${b.name}`;
+                const desc = document.createElement("div");
+                desc.style.cssText = "font-size:0.68rem;opacity:0.8;";
+                desc.textContent = b.desc;
+                box.append(title, desc);
+                grid.appendChild(box);
+            }
+        }
+
+        function renderThemeGrid(filter = "") {
+            const q = filter.toLowerCase();
+            document.getElementById("themeGrid").innerHTML = HIMACHAL_THEMES
+                .filter(t => t.name.toLowerCase().includes(q))
+                .map(t => `<div class="theme-tile ${t.id === currentTheme.id ? "selected" : ""}" data-tid="${t.id}" style="background:linear-gradient(135deg, ${t.skyTop}, ${t.skyBot});">${t.id + 1}. ${t.name}<div style="font-size:0.62rem;opacity:0.85;">${WEATHER_ICONS[t.weather]} ${t.weather}</div></div>`)
+                .join("");
+            document.querySelectorAll(".theme-tile").forEach(tile => {
+                tile.onclick = () => {
+                    applyTheme(HIMACHAL_THEMES[Number(tile.dataset.tid)]);
+                    renderThemeGrid(document.getElementById("themeSearch").value);
+                };
+            });
+        }
+
+        function renderStatsModal() {
+            document.getElementById("statsGrid").innerHTML = `
+                <div class="stat-box"><div class="stat-label">Total Caught</div><div class="stat-val">${save.stats.totalCaught}</div></div>
+                <div class="stat-box"><div class="stat-label">Total Games</div><div class="stat-val">${save.stats.totalGames}</div></div>
+                <div class="stat-box"><div class="stat-label">Best Combo</div><div class="stat-val">x${save.stats.bestCombo}</div></div>
+                <div class="stat-box"><div class="stat-label">Themes Visited</div><div class="stat-val">${save.visitedThemes.length}/120</div></div>
+            `;
+            const lb = save.leaderboard.length ? save.leaderboard.map((e, i) => `
+                <div class="stat-box" style="display:flex;justify-content:space-between;align-items:center;">
+                    <div><strong>#${i+1} ${e.score.toLocaleString()}</strong> <span style="font-size:0.7rem;opacity:0.7;">(${e.mode})</span></div>
+                    <div style="font-size:0.7rem;opacity:0.8;">${e.theme}</div>
+                </div>
+            `).join("") : `<div style="opacity:0.7;font-size:0.82rem;text-align:center;">Play a game to record scores!</div>`;
+            document.getElementById("leaderboardList").innerHTML = lb;
+        }
+
+        function renderBadgesModal() {
+            document.getElementById("badgesGrid").innerHTML = BADGES.map(b => {
+                const got = save.unlockedBadges.includes(b.id);
+                return `<div class="stat-box" style="opacity:${got ? 1 : 0.42};">
+                    <div style="font-size:0.85rem;font-weight:900;">${b.icon} ${b.name}</div>
+                    <div style="font-size:0.68rem;opacity:0.8;">${b.desc}</div>
+                </div>`;
+            }).join("");
+        }
+
+        // Buttons & Selectors
+        document.querySelectorAll("[data-mode]").forEach(btn => {
+            btn.onclick = () => {
+                mode = btn.dataset.mode;
+                document.querySelectorAll("[data-mode]").forEach(x => x.classList.remove("active"));
+                btn.classList.add("active");
+            };
+        });
+        document.querySelectorAll("[data-diff]").forEach(btn => {
+            btn.onclick = () => {
+                diff = btn.dataset.diff;
+                document.querySelectorAll("[data-diff]").forEach(x => x.classList.remove("active"));
+                btn.classList.add("active");
+            };
+        });
+
+        document.getElementById("playBtn").onclick = startGame;
+        document.getElementById("replayBtn").onclick = startGame;
+        document.getElementById("restartBtn").onclick = startGame;
+        document.getElementById("pauseBtn").onclick = pauseGame;
+        document.getElementById("resumeBtn").onclick = resumeGame;
+        document.getElementById("homeBtn").onclick = goHome;
+        document.getElementById("goHomeBtn").onclick = goHome;
+        document.getElementById("muteBtn").onclick = () => { sfx.init(); sfx.toggle(); };
+
+        document.getElementById("shuffleThemeBtn").onclick = () => applyTheme(pickRandomTheme(currentTheme.id));
+        document.getElementById("startShuffleBtn").onclick = () => applyTheme(pickRandomTheme(currentTheme.id));
+        document.getElementById("pauseShuffleBtn").onclick = () => applyTheme(pickRandomTheme(currentTheme.id));
+
+        document.getElementById("openThemesBtn").onclick = () => { renderThemeGrid(); document.getElementById("themesModal").classList.remove("hidden"); };
+        document.getElementById("closeThemesBtn").onclick = () => document.getElementById("themesModal").classList.add("hidden");
+        document.getElementById("themeSearch").oninput = e => renderThemeGrid(e.target.value);
+
+        document.getElementById("openMissionsBtn").onclick = () => { if (!missions.length) rollMissions(); renderMissionsUI(); document.getElementById("missionsModal").classList.remove("hidden"); };
+        document.getElementById("closeMissionsBtn").onclick = () => document.getElementById("missionsModal").classList.add("hidden");
+        document.getElementById("rerollMissionsBtn").onclick = rollMissions;
+
+        document.getElementById("openStatsBtn").onclick = () => { renderStatsModal(); document.getElementById("statsModal").classList.remove("hidden"); };
+        document.getElementById("closeStatsBtn").onclick = () => document.getElementById("statsModal").classList.add("hidden");
+
+        document.getElementById("openBadgesBtn").onclick = () => { renderBadgesModal(); document.getElementById("badgesModal").classList.remove("hidden"); };
+        document.getElementById("closeBadgesBtn").onclick = () => document.getElementById("badgesModal").classList.add("hidden");
+
+        document.getElementById("toggleTouchBtn").onclick = () => {
+            touchMode = touchMode === "auto" ? "on" : touchMode === "on" ? "off" : "auto";
+            document.getElementById("toggleTouchBtn").textContent = `📱 Touch Arrows: ${touchMode.charAt(0).toUpperCase() + touchMode.slice(1)}`;
+            updateTouchControlsVisibility();
+        };
+
+        // Share Score via document.execCommand('copy')
+        document.getElementById("shareBtn").onclick = () => {
+            const text = `I scored ${score} points in Himachal Catch (${currentTheme.name} theme, Level ${level}, Max Combo x${maxCombo})!`;
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand("copy"); showToast("Score copied to clipboard!"); }
+            catch (e) { showToast("Copy ready: " + score); }
+            document.body.removeChild(ta);
+        };
+
+        // Initialize on Window Load
+        window.onload = () => {
+            document.getElementById("streakPill").textContent = `🔥 Streak Day ${save.streak}`;
+            resize();
+            applyTheme(currentTheme, true);
+            renderSkins();
+            rollMissions();
+            requestAnimationFrame(loop);
+        };
+    </script>
+</body>
+</html>
