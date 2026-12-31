@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self';">
     <meta name="theme-color" content="#0b132b">
@@ -84,6 +85,15 @@
         .btn:focus-visible, input:focus-visible, .theme-tile:focus-visible {
             outline: 3px solid var(--accent2);
             outline-offset: 2px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            color: #081022;
+            padding: 12px 18px;
+            font-size: 1rem;
+            letter-spacing: 0.04em;
+            box-shadow: 0 10px 26px var(--glow);
         }
 
         .btn-pill {
@@ -496,8 +506,6 @@
     <script>
         /* =====================================================================
            1. CURATED 120 UNIQUE HIMACHALI THEMES ENGINE
-           Every theme has sky gradients, mountain silhouettes, accents, weather.
-           No dashes in any display names.
         ===================================================================== */
         const THEME_NAMES = [
             "Shimla Dusk","Manali Pine","Spiti Starlight","Kasol Mist","Dharamshala Saffron",
@@ -618,12 +626,36 @@
                 return fallback;
             }
         }
+
+        const save = loadSave();
+
+        function persistSave() {
+            try {
+                localStorage.setItem(STORE_KEY, JSON.stringify(save));
+            } catch (e) {}
+        }
+
+        function checkDailyStreak() {
+            const today = new Date().toISOString().slice(0, 10);
+            if (!save.lastLogin) {
+                save.streak = 1;
+            } else if (save.lastLogin !== today) {
+                const prev = new Date(`${save.lastLogin}T00:00:00Z`);
+                const curr = new Date(`${today}T00:00:00Z`);
+                const diffDays = Math.round((curr - prev) / 86400000);
+                save.streak = diffDays === 1 ? Math.max(1, (save.streak || 1) + 1) : 1;
+            }
+            save.lastLogin = today;
+            persistSave();
+        }
+
         checkDailyStreak();
 
-        // Pick non-repeating random theme on load
         function pickRandomTheme(excludeId) {
             let next = Math.floor(Math.random() * HIMACHAL_THEMES.length);
-            if (next === excludeId) next = (next + 1 + Math.floor(Math.random() * (HIMACHAL_THEMES.length - 1))) % HIMACHAL_THEMES.length;
+            if (next === excludeId) {
+                next = (next + 1 + Math.floor(Math.random() * (HIMACHAL_THEMES.length - 1))) % HIMACHAL_THEMES.length;
+            }
             return HIMACHAL_THEMES[next];
         }
 
@@ -653,7 +685,7 @@
         }
 
         /* =====================================================================
-           3. PROCEDURAL WEB AUDIO ENGINE (Tibetan Singing Bowl Inspired)
+           3. PROCEDURAL WEB AUDIO ENGINE
         ===================================================================== */
         class AudioEngine {
             constructor() { this.ctx = null; this.muted = false; }
@@ -668,8 +700,6 @@
                         if (p && typeof p.catch === "function") p.catch(() => {});
                     }
                 } catch (e) {}
-            }
-                if (this.ctx && this.ctx.state === "suspended") this.ctx.resume();
             }
             toggle() {
                 this.muted = !this.muted;
@@ -699,7 +729,6 @@
                 });
             }
             levelUp() {
-                // Resonant singing bowl harmonic chord
                 this.tone(261.63, 0.9, "sine", 0.14);
                 this.tone(523.25, 0.8, "sine", 0.08);
                 this.tone(783.99, 0.65, "sine", 0.05);
@@ -740,7 +769,7 @@
         }
 
         /* =====================================================================
-           5. MISSIONS ENGINE (3 Rotating Active Objectives)
+           5. MISSIONS ENGINE
         ===================================================================== */
         const MISSION_POOL = [
             { id:"catch", label:"Catch items", target:15, reward:120 },
@@ -805,10 +834,10 @@
         /* =====================================================================
            6. GAME STATE, MODES, DIFFICULTY & ENTITIES
         ===================================================================== */
-        let mode = "classic"; // classic | zen | time
-        let diff = "normal";  // easy | normal | pro
-        let state = "start";  // start | playing | paused | gameover
-        let touchMode = "auto"; // auto | on | off
+        let mode = "classic";
+        let diff = "normal";
+        let state = "start";
+        let touchMode = "auto";
 
         let width = window.innerWidth, height = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
         let score = 0, lives = 3, maxLives = 5, level = 1, combo = 0, maxCombo = 1;
@@ -822,6 +851,7 @@
 
         let items = [], particles = [], popups = [], weather = [], stars = [];
         let lastTime = 0, spawnTimer = 0.4, shakeTime = 0, shakeAmt = 0, levelFlash = 0;
+        let lastLivesHtml = "", lastStripKey = "";
 
         function initStars() {
             stars = Array.from({ length: 55 }, () => ({
@@ -862,6 +892,7 @@
         }
         window.addEventListener("resize", resize);
         window.addEventListener("orientationchange", () => setTimeout(resize, 120));
+
         function updateTouchControlsVisibility() {
             const tc = document.getElementById("touchControls");
             const show = state === "playing" && (touchMode === "on" || (touchMode === "auto" && ("ontouchstart" in window || width < 768)));
@@ -869,7 +900,7 @@
         }
 
         /* =====================================================================
-           7. CONTROLS (Mouse, Touch Drag, Buttons, Keyboard A/D, Arrows, Space)
+           7. CONTROLS
         ===================================================================== */
         function setTarget(x) {
             paddle.targetX = Math.max(paddle.w/2, Math.min(width - paddle.w/2, x));
@@ -925,6 +956,7 @@
             powers.magnet = 0; powers.shield = false; powers.slowmo = 0; powers.double = 0;
             items = []; particles = []; popups = [];
             spawnTimer = 0.25; shakeTime = 0; levelFlash = 0;
+            lastLivesHtml = ""; lastStripKey = "";
             paddle.x = width / 2; paddle.targetX = width / 2;
 
             rollMissions();
@@ -975,7 +1007,6 @@
             const isNew = score > save.highScore;
             if (isNew) save.highScore = score;
 
-            // Update Top 5 Leaderboard
             save.leaderboard.push({
                 score,
                 theme: currentTheme.name,
@@ -1031,7 +1062,7 @@
             const diffMult = diff === "easy" ? 0.82 : diff === "pro" ? 1.24 : 1;
             const baseSpeed = (185 + (level - 1) * 28 + Math.random() * 60) * diffMult;
 
-            let bombChance = mode === "zen" ? 0 : Math.min(0.32, 0.14 + (level - 1) * 0.025) * diffMult;
+            const bombChance = mode === "zen" ? 0 : Math.min(0.32, 0.14 + (level - 1) * 0.025) * diffMult;
             let type = "star", radius = 16, color = currentTheme.accent2;
 
             if (r < bombChance) {
@@ -1086,13 +1117,29 @@
                 }
             }
             if (powers.shield) hearts += " 🛡️";
-            document.getElementById("livesVal").innerHTML = hearts;
+            if (hearts !== lastLivesHtml) {
+                lastLivesHtml = hearts;
+                document.getElementById("livesVal").textContent = hearts;
+            }
 
-            const pills = [];
-            if (powers.magnet > 0) pills.push(`<span class="badge">🧲 ${Math.ceil(powers.magnet)}s</span>`);
-            if (powers.slowmo > 0) pills.push(`<span class="badge">⏳ ${Math.ceil(powers.slowmo)}s</span>`);
-            if (powers.double > 0) pills.push(`<span class="badge">⚡ 2X ${Math.ceil(powers.double)}s</span>`);
-            document.getElementById("statusStrip").innerHTML = pills.join("");
+            const m = Math.ceil(powers.magnet);
+            const s = Math.ceil(powers.slowmo);
+            const d = Math.ceil(powers.double);
+            const stripKey = `${m}|${s}|${d}`;
+            if (stripKey !== lastStripKey) {
+                lastStripKey = stripKey;
+                const strip = document.getElementById("statusStrip");
+                strip.textContent = "";
+                const addPill = text => {
+                    const b = document.createElement("span");
+                    b.className = "badge";
+                    b.textContent = text;
+                    strip.appendChild(b);
+                };
+                if (m > 0) addPill(`🧲 ${m}s`);
+                if (s > 0) addPill(`⏳ ${s}s`);
+                if (d > 0) addPill(`⚡ 2X ${d}s`);
+            }
         }
 
         /* =====================================================================
@@ -1103,7 +1150,6 @@
             if (levelFlash > 0) levelFlash = Math.max(0, levelFlash - dt * 1.6);
             if (paddle.pulse > 0) paddle.pulse = Math.max(0, paddle.pulse - dt * 4);
 
-            // Weather always gently animates
             const slow = powers.slowmo > 0 ? 0.45 : 1;
             for (const w of weather) {
                 w.phase += dt * 2;
@@ -1164,7 +1210,6 @@
                 it.y += it.speed * slow * dt;
                 it.angle += it.spin * dt;
 
-                // Magnet or Fever auto-pull
                 if ((powers.magnet > 0 || feverTimer > 0) && (it.type === "star" || it.type === "gem" || it.type === "apple")) {
                     const dx = paddle.x - it.x, dy = paddle.y - it.y;
                     const dist = Math.hypot(dx, dy);
@@ -1182,7 +1227,6 @@
                     continue;
                 }
 
-                // Bomb Near-Miss Bonus
                 if (it.type === "bomb" && !it.nearMissed && it.y > paddle.y + 8 && it.y < paddle.y + 60) {
                     const distX = Math.abs(it.x - paddle.x);
                     if (distX > paddle.w/2 && distX < paddle.w/2 + 54) {
@@ -1234,7 +1278,6 @@
                 sfx.catchItem(combo, it.type === "apple");
                 addParticles(it.x, it.y, it.color, it.type === "apple" ? 24 : 12);
 
-                // Trigger Fever / Mountain Spirit Mode every 14 streak
                 if (combo > 0 && combo % 14 === 0 && feverTimer <= 0) {
                     feverTimer = 6;
                     save.stats.fevers++;
@@ -1273,7 +1316,6 @@
                     if (lives <= 0) endGame();
                 }
             } else {
-                // Power ups
                 progressMission("power", 1);
                 sfx.powerUp();
                 addParticles(it.x, it.y, it.color, 20, 1.2);
@@ -1336,13 +1378,8 @@
             const w = paddle.w * scale, h = paddle.h;
             const x = paddle.x - w/2, y = paddle.y - h/2;
 
-            if (feverTimer > 0) {
-                ctx.shadowBlur = 32;
-                ctx.shadowColor = "#ffd43b";
-            } else {
-                ctx.shadowBlur = 20;
-                ctx.shadowColor = currentTheme.accent;
-            }
+            ctx.shadowBlur = feverTimer > 0 ? 32 : 20;
+            ctx.shadowColor = feverTimer > 0 ? "#ffd43b" : currentTheme.accent;
 
             if (powers.shield) {
                 ctx.beginPath();
@@ -1353,10 +1390,8 @@
             }
 
             if (save.selectedSkin === "topi") {
-                // Iconic Kullu Topi Basket
                 ctx.fillStyle = "#5c3d2e";
                 ctx.beginPath(); ctx.roundRect(x, y, w, h + 4, 8); ctx.fill();
-                // Geometric Himachali Band
                 const bandCols = [currentTheme.accent, "#ff4d6d", "#ffd43b", "#22c55e"];
                 const seg = (w - 8) / bandCols.length;
                 bandCols.forEach((c, idx) => {
@@ -1387,7 +1422,6 @@
 
         function render() {
             ctx.save();
-            // Dynamic Sky Gradient
             const grad = ctx.createLinearGradient(0, 0, 0, height);
             grad.addColorStop(0, currentTheme.skyTop);
             grad.addColorStop(1, currentTheme.skyBot);
@@ -1398,7 +1432,6 @@
                 ctx.translate((Math.random()-0.5)*shakeAmt*2, (Math.random()-0.5)*shakeAmt*2);
             }
 
-            // Twinkling Stars
             for (const s of stars) {
                 ctx.beginPath();
                 ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
@@ -1406,7 +1439,6 @@
                 ctx.fill();
             }
 
-            // Layered Parallax Himalayan Peaks
             const shift = (paddle.x - width/2) * 0.03;
             drawMountainRange(height * 0.72, height * 0.24, 0.0045, currentTheme.mtFar, shift * 0.4 + 1.2);
             drawMountainRange(height * 0.84, height * 0.19, 0.006, currentTheme.mtMid, shift * 0.8 + 3.5);
@@ -1414,7 +1446,6 @@
 
             drawPrayerFlags();
 
-            // Weather Particles
             ctx.save();
             for (const w of weather) {
                 ctx.beginPath();
@@ -1441,7 +1472,6 @@
                 ctx.fillRect(0, 0, width, height);
             }
 
-            // Falling Items
             const emojiMap = {
                 star:"⭐", gem:"💎", apple:"🍎", bomb:"💣",
                 magnet:"🧲", shield:"🛡️", slowmo:"⏳", double:"⚡", heart:"💖", clear:"💥"
@@ -1498,6 +1528,7 @@
                 const locked = save.highScore < s.req;
                 const active = save.selectedSkin === s.id;
                 const btn = document.createElement("button");
+                btn.type = "button";
                 btn.className = `btn btn-pill${active ? " active" : ""}`;
                 btn.textContent = `${s.icon} ${s.name}${locked ? ` (${s.req})` : ""}`;
                 if (locked) {
@@ -1606,47 +1637,6 @@
             }
         }
 
-        function renderThemeGrid(filter = "") {
-            const q = filter.toLowerCase();
-            document.getElementById("themeGrid").innerHTML = HIMACHAL_THEMES
-                .filter(t => t.name.toLowerCase().includes(q))
-                .map(t => `<div class="theme-tile ${t.id === currentTheme.id ? "selected" : ""}" data-tid="${t.id}" style="background:linear-gradient(135deg, ${t.skyTop}, ${t.skyBot});">${t.id + 1}. ${t.name}<div style="font-size:0.62rem;opacity:0.85;">${WEATHER_ICONS[t.weather]} ${t.weather}</div></div>`)
-                .join("");
-            document.querySelectorAll(".theme-tile").forEach(tile => {
-                tile.onclick = () => {
-                    applyTheme(HIMACHAL_THEMES[Number(tile.dataset.tid)]);
-                    renderThemeGrid(document.getElementById("themeSearch").value);
-                };
-            });
-        }
-
-        function renderStatsModal() {
-            document.getElementById("statsGrid").innerHTML = `
-                <div class="stat-box"><div class="stat-label">Total Caught</div><div class="stat-val">${save.stats.totalCaught}</div></div>
-                <div class="stat-box"><div class="stat-label">Total Games</div><div class="stat-val">${save.stats.totalGames}</div></div>
-                <div class="stat-box"><div class="stat-label">Best Combo</div><div class="stat-val">x${save.stats.bestCombo}</div></div>
-                <div class="stat-box"><div class="stat-label">Themes Visited</div><div class="stat-val">${save.visitedThemes.length}/120</div></div>
-            `;
-            const lb = save.leaderboard.length ? save.leaderboard.map((e, i) => `
-                <div class="stat-box" style="display:flex;justify-content:space-between;align-items:center;">
-                    <div><strong>#${i+1} ${e.score.toLocaleString()}</strong> <span style="font-size:0.7rem;opacity:0.7;">(${e.mode})</span></div>
-                    <div style="font-size:0.7rem;opacity:0.8;">${e.theme}</div>
-                </div>
-            `).join("") : `<div style="opacity:0.7;font-size:0.82rem;text-align:center;">Play a game to record scores!</div>`;
-            document.getElementById("leaderboardList").innerHTML = lb;
-        }
-
-        function renderBadgesModal() {
-            document.getElementById("badgesGrid").innerHTML = BADGES.map(b => {
-                const got = save.unlockedBadges.includes(b.id);
-                return `<div class="stat-box" style="opacity:${got ? 1 : 0.42};">
-                    <div style="font-size:0.85rem;font-weight:900;">${b.icon} ${b.name}</div>
-                    <div style="font-size:0.68rem;opacity:0.8;">${b.desc}</div>
-                </div>`;
-            }).join("");
-        }
-
-        // Buttons & Selectors
         document.querySelectorAll("[data-mode]").forEach(btn => {
             btn.onclick = () => {
                 mode = btn.dataset.mode;
@@ -1695,9 +1685,15 @@
             updateTouchControlsVisibility();
         };
 
-        // Share Score via document.execCommand('copy')
-        document.getElementById("shareBtn").onclick = () => {
+        document.getElementById("shareBtn").onclick = async () => {
             const text = `I scored ${score} points in Himachal Catch (${currentTheme.name} theme, Level ${level}, Max Combo x${maxCombo})!`;
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+                try {
+                    await navigator.clipboard.writeText(text);
+                    showToast("Score copied to clipboard!");
+                    return;
+                } catch (e) {}
+            }
             const ta = document.createElement("textarea");
             ta.value = text;
             document.body.appendChild(ta);
@@ -1707,15 +1703,14 @@
             document.body.removeChild(ta);
         };
 
-        // Initialize on Window Load
-        window.onload = () => {
+        window.addEventListener("DOMContentLoaded", () => {
             document.getElementById("streakPill").textContent = `🔥 Streak Day ${save.streak}`;
             resize();
             applyTheme(currentTheme, true);
             renderSkins();
             rollMissions();
             requestAnimationFrame(loop);
-        };
+        });
     </script>
 </body>
 </html>
